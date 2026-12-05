@@ -17,7 +17,7 @@ from ..config import TIMEZONE
 from ..geo import DEFAULT_ZONES, in_zones, locate_municipality
 from ..models import Category, SourceEvent
 from ..text import parse_price, strip_html
-from .common import at, end_of, occurrence_days, slug
+from .common import at, end_of, last_day, occurrence_days, slug
 
 
 def meetup_ical_url(url: str) -> str | None:
@@ -160,7 +160,7 @@ def parse_events(text: str, source: str, today: date, until: date, default_categ
             category=classify(title, description, default=default_category) or "cultura",
             description=description or None,
         )
-        days = occurrence_days(start.date(), (end or start).date(), today, until)
+        days = occurrence_days(start.date(), (end or start).date() if all_day else last_day(start, end), today, until)
         for day, long_running in days:
             out.append(SourceEvent(
                 **common,

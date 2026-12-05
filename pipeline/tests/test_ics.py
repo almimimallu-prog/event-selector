@@ -106,3 +106,23 @@ def test_skips_online_and_other_cities_by_title():
     ]))
     events = ics.parse_events(text, "ics", TODAY, UNTIL, "formacio_tech", default_city="Barcelona")
     assert [e.title for e in events] == ["Oratoria y liderazgo | Mediterranea Toastmasters Barcelona"]
+
+
+def test_dinner_ending_at_midnight_is_one_session_on_its_own_day():
+    # Meetup: «Friday, Dec 4, 9:00 PM to Saturday, Dec 5, 12:00 AM» no és també un sopar el dissabte.
+    cal = ("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:event_9@meetup.com\r\n"
+           "DTSTART;TZID=Europe/Madrid:20261204T210000\r\nDTEND;TZID=Europe/Madrid:20261205T000000\r\n"
+           "SUMMARY:Singles Dinner\r\nLOCATION:Restaurant (Carrer de la Indústria 156\\, Barcelona)\r\n"
+           "END:VEVENT\r\nEND:VCALENDAR\r\n")
+    [dinner] = ics.parse_events(cal, "ics", date(2026, 12, 1), date(2026, 12, 31), "dating")
+    assert dinner.start == datetime(2026, 12, 4, 21, 0, tzinfo=TIMEZONE)
+    assert dinner.end == datetime(2026, 12, 5, 0, 0, tzinfo=TIMEZONE)
+    assert dinner.series_key is None
+
+
+def test_party_until_dawn_spanning_two_nights_is_two_sessions():
+    from event_pipeline.adapters.common import last_day
+    start = datetime(2026, 12, 4, 23, 0, tzinfo=TIMEZONE)
+    assert last_day(start, datetime(2026, 12, 6, 5, 0, tzinfo=TIMEZONE)) == date(2026, 12, 5)
+    assert last_day(start, datetime(2026, 12, 6, 12, 0, tzinfo=TIMEZONE)) == date(2026, 12, 6)
+    assert last_day(start, None) == date(2026, 12, 4)

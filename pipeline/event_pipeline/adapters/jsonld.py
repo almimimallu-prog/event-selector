@@ -15,7 +15,7 @@ from ..config import TIMEZONE
 from ..geo import DEFAULT_ZONES, in_zones, locate_municipality
 from ..models import Category, SourceEvent
 from ..text import parse_price, strip_html
-from .common import at, end_of, occurrence_days, slug
+from .common import at, end_of, last_day, occurrence_days, slug
 
 
 def fetch(client: httpx.Client, url: str) -> list[dict]:
@@ -68,7 +68,8 @@ def parse_events(raw: list[dict], source: str, today: date, until: date, default
         seen.add(key)
         local_start = start if all_day else start.astimezone(TIMEZONE)
         # Sense data de fi = acaba el mateix dia (no és "permanent").
-        days = occurrence_days(local_start.date(), end.date() if end else local_start.date(), today, until)
+        last = (end.date() if end else local_start.date()) if all_day else last_day(local_start, end)
+        days = occurrence_days(local_start.date(), last, today, until)
         for day, long_running in days:
             out.append(SourceEvent(
                 **common,

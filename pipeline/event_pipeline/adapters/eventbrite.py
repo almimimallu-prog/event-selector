@@ -14,7 +14,7 @@ import httpx
 from ..categories import classify
 from ..geo import DEFAULT_ZONES, in_zones, locate_municipality
 from ..models import Category, SourceEvent
-from .common import at, end_of, occurrence_days
+from .common import at, end_of, last_day, occurrence_days
 
 API = "https://www.eventbriteapi.com/v3"
 MAX_PAGES = 10
@@ -109,7 +109,7 @@ def parse_events(raw: list[dict], today: date, until: date, default_category: Ca
             description=((e.get("description") or {}).get("text") or e.get("summary") or "")[:2000] or None,
             summary_ca=None,
         )
-        days = occurrence_days(start.date(), end.date(), today, until)
+        days = occurrence_days(start.date(), last_day(start, end), today, until)
         for day, long_running in days:
             out.append(SourceEvent(
                 **common,

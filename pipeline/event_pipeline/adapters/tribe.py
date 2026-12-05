@@ -14,7 +14,7 @@ from ..categories import classify
 from ..geo import DEFAULT_ZONES, in_zones, locate_municipality
 from ..models import Category, SourceEvent
 from ..text import parse_price, strip_html
-from .common import at, end_of, occurrence_days
+from .common import at, end_of, last_day, occurrence_days
 
 PER_PAGE = 50
 MAX_PAGES = 20
@@ -68,7 +68,7 @@ def parse_events(raw: list[dict], source: str, today: date, until: date, default
             tags=[c.lower() for c in categories][:5],
             description=strip_html(e.get("excerpt") or e.get("description") or "")[:2000] or None,
         )
-        days = occurrence_days(start.date(), end.date() if end else start.date(), today, until)
+        days = occurrence_days(start.date(), last_day(start, end), today, until)
         multi = len(days) > 1
         for day, long_running in days:
             if long_running:

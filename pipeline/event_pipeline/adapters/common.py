@@ -20,6 +20,23 @@ def occurrence_days(day0: date, day1: date | None, today: date, until: date) -> 
     return [(d, False) for d in days if today <= d <= until]
 
 
+# Un sopar de 21 h a 00 h o una festa fins a les 5 h acaben l'endemà de matinada: no són també una sessió
+# d'aquell dia.
+OVERNIGHT_END = time(6, 0)
+
+
+def last_day(start: datetime, end: datetime | None) -> date:
+    """Últim dia (local) d'un esdeveniment amb hora, sense comptar la matinada en què acaba."""
+    local_start = start.astimezone(TIMEZONE) if start.tzinfo else start
+    if end is None:
+        return local_start.date()
+    local_end = end.astimezone(TIMEZONE) if end.tzinfo else end
+    day = local_end.date()
+    if day > local_start.date() and local_end.time() <= OVERNIGHT_END:
+        day -= timedelta(days=1)
+    return day
+
+
 def at(day: date, t: time | None) -> datetime:
     return datetime.combine(day, t or time(0), TIMEZONE)
 
