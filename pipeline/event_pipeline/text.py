@@ -113,3 +113,46 @@ def parse_weekdays(label: str | None) -> tuple[set[int], set[tuple[int, int]]]:
 
 def is_excluded(day: date, excluded: set[tuple[int, int]]) -> bool:
     return (day.month, day.day) in excluded
+
+
+# Noms de mes (català, castellà, anglès) i abreviatures. Les abreviatures només compten enganxades a un dia
+# ("4 nov.", "5 dic"): soles són massa ambigües ("des de les 10 h", "mar", "set").
+_MONTH_NAMES = [
+    ("gener", "enero", "january"), ("febrer", "febrero", "february"), ("març", "marzo", "march"),
+    ("abril", "april"), ("maig", "mayo", "may"), ("juny", "junio", "june"), ("juliol", "julio", "july"),
+    ("agost", "agosto", "august"), ("setembre", "septiembre", "september"), ("octubre", "october"),
+    ("novembre", "noviembre", "november"), ("desembre", "diciembre", "december"),
+]
+_MONTH_ABBR = [("gen", "ene", "jan"), ("febr", "feb"), ("mar",), ("abr", "apr"), (), ("jun",), ("jul",),
+               ("ag", "ago", "aug"), ("set", "sep", "sept"), ("oct",), ("nov",), ("des", "dic", "dec")]
+NEAR_TITLE_CHARS = 400  # finestra després del títol on hi ha d'haver la data de la fitxa
+
+
+def _months_in(text: str) -> set[int]:
+    lower = text.lower()
+    found = set()
+    for i, names in enumerate(_MONTH_NAMES, start=1):
+        if any(re.search(rf"\b{n}\b", lower) for n in names):
+            found.add(i)
+    for i, abbrs in enumerate(_MONTH_ABBR, start=1):
+        if abbrs and re.search(rf"\b\d{{1,2}}\s*(?:de\s+|d')?(?:{'|'.join(abbrs)})\b\.?", lower):
+            found.add(i)
+    for m in re.finditer(r"\b\d{1,2}[/.-](\d{1,2})(?:[/.-](?:\d{4}|\d{2}))\b", lower):
+        if 1 <= int(m[1]) <= 12:
+            found.add(int(m[1]))
+    return found
+
+
+def months_near(text: str, title: str) -> set[int]:
+    """Mesos esmentats just després de cada aparició del títol. Buit si el títol no hi és o no hi ha cap mes
+    (dates relatives com "aquest dissabte"): llavors no es pot comprovar res."""
+    found: set[int] = set()
+    needle = title.strip().lower()
+    if not needle:
+        return found
+    lower = text.lower()
+    start = lower.find(needle)
+    while start != -1:
+        found |= _months_in(text[start:start + len(needle) + NEAR_TITLE_CHARS])
+        start = lower.find(needle, start + 1)
+    return found

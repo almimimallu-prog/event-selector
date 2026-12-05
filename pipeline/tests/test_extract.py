@@ -150,3 +150,25 @@ def test_summaries_only_for_known_ids_and_null_becomes_empty():
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         result, _ = summarize.summarize_batch(client, "clau", events)
     assert result == {"a": "Comèdia teatral de Jordi Casanovas", "b": ""}
+
+
+def test_extracted_date_whose_month_is_not_in_the_page_goes_to_review():
+    from event_pipeline.models import ExtractedEvent
+    from event_pipeline.sources import item_from_extracted
+    now = datetime(2026, 11, 27, 15, 0, tzinfo=TIMEZONE)
+    event = ExtractedEvent.model_validate({
+        "title": "Rec.0", "start": "2026-12-04T00:00:00", "end": "2026-12-07T23:59:00", "all_day": True,
+        "kind": "session", "city": "Igualada", "category": "gastronomia_social", "summary_ca": "Festival",
+        "confidence": 0.95, "is_event": True})
+    page = "[Rec.0 (Igualada)](https://x/)\nData: 4 de novembre de 2026 de 10:00h a 21:00h"
+    source = {"id": "s", "name": "Veu", "url": "https://x/"}
+    items = item_from_extracted(event, source, now, content=page)
+    assert items and all(i["status"] == "review" for i in items)
+    assert "data no trobada a la font" in items[0]["review_reasons"]
+    ok = item_from_extracted(event, source, now, content=page.replace("novembre", "desembre"))
+    assert all(i["status"] == "published" for i in ok)
+
+
+def test_prompt_forbids_moving_past_dates_forward():
+    from event_pipeline.extract import SYSTEM
+    assert "never move a date to a later month or year" in SYSTEM

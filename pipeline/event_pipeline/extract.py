@@ -17,8 +17,10 @@ for a personal event calendar around Igualada and Barcelona (Catalonia).
 Rules:
 - Extract ONLY events explicitly present in the content. Never invent dates, times, places or prices.
 - One item per event. If the same event is listed for several explicit dates, emit one item per date.
-- Dates: resolve relative expressions ("aquest dissabte", "demà") using TODAY. If the year is missing,
-  use the next occurrence on or after TODAY. Output ISO 8601 local time (Europe/Madrid), no offset.
+- Dates: copy the day and month exactly as written next to that event; never move a date to a later month or year.
+  Resolve relative expressions ("aquest dissabte", "demà") using TODAY. If the year is missing, use the year
+  that puts the date closest to TODAY: a date a few weeks or months before TODAY is a past event (keep it in the
+  past, it will be discarded), never next year's edition. Output ISO 8601 local time (Europe/Madrid), no offset.
 - If the time is unknown, set all_day=true and start at 00:00. Never guess a time.
 - kind: "session" = specific day(s), including festivals of a few days (use end for the last day);
   "long_running" = exhibitions or activities open for weeks/months; "course" = weekly classes for weeks

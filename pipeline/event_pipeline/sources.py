@@ -14,6 +14,7 @@ from .adapters import bcn, diba, gencat
 from .adapters.common import at, end_of, occurrence_days
 from .geo import locate_municipality
 from .models import ExtractedEvent, SourceEvent
+from .text import months_near
 
 SEED_SOURCES = [
     {
@@ -197,12 +198,28 @@ def _occurrences(event: ExtractedEvent, now: datetime) -> list[dict]:
              "all_day": event.all_day, "kind": "session", "series_key": series} for day, _ in days]
 
 
-def item_from_extracted(event: ExtractedEvent, source: dict, now: datetime) -> list[dict]:
+def date_matches_content(event: ExtractedEvent, content: str) -> bool:
+    """False si la pàgina posa mesos al costat del títol i cap no és el de l'esdeveniment: l'LLM ha canviat la
+    data (p. ex. un festival del 4 al 7 de novembre llegit el 27 de novembre i passat al desembre)."""
+    mentioned = months_near(content, event.title)
+    if not mentioned:
+        return True
+    last = event.end or event.start
+    months, (year, month) = set(), (event.start.year, event.start.month)
+    while (year, month) <= (last.year, last.month) and len(months) < 12:
+        months.add(month)
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return bool(months & mentioned)
+
+
+def item_from_extracted(event: ExtractedEvent, source: dict, now: datetime, content: str | None = None) -> list[dict]:
     """Llista buida si no s'ha de guardar (no és un esdeveniment o ja ha passat); si dura uns quants dies, una
-    sessió per dia."""
+    sessió per dia. Amb `content` (el text que ha llegit l'LLM) es comprova que el mes de la data hi surti."""
     problems = event.problems(now)
     if "no és un esdeveniment" in problems or "ja ha passat" in problems:
         return []
+    if content is not None and not date_matches_content(event, content):
+        problems.append("data no trobada a la font")
     payload = event.model_dump(mode="json")
     # Ubicació aproximada pel municipi (fins que hi hagi geocodificació de locals).
     place = locate_municipality(event.city or source.get("default_city"))

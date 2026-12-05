@@ -121,3 +121,25 @@ def test_locate_municipality(name, official):
 
     found = locate_municipality(name)
     assert (found[0] if found else None) == official
+
+
+# --- mesos esmentats prop del títol (comprovació de dates extretes per l'LLM) ---
+
+from event_pipeline.text import months_near
+
+
+def test_months_near_reads_month_names_next_to_the_title():
+    page = "Agenda\n[Rec.0 (Igualada)](https://x/rec-0/)\nData: 4 de novembre de 2026 de 10:00h a 21:00h\n" \
+           + "x" * 800 + "\nConcert de Nadal 20 de desembre"
+    assert months_near(page, "Rec.0") == {11}
+
+
+def test_months_near_understands_abbreviations_and_numeric_dates():
+    assert months_near("Fira X · 4-7 nov.", "Fira X") == {11}
+    assert months_near("Fira X 04/12/2026", "Fira X") == {12}
+    assert months_near("Fira X 5 dic", "Fira X") == {12}
+
+
+def test_months_near_ignores_catalan_des_de_and_unknown_titles():
+    assert months_near("Fira X, des de les 10 h", "Fira X") == set()
+    assert months_near("Una altra cosa el 4 de novembre", "Fira X") == set()
