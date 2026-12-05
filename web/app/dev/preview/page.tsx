@@ -2,6 +2,13 @@ import { notFound } from "next/navigation";
 import { EventBrowser } from "@/components/event-browser";
 import { addDays, madridMidnight, todayKey, weekStart } from "@/lib/dates";
 import { type AppEvent, type Category, NO_LEARNING, type Prefs, type Zone } from "@/lib/types";
+import { type PastPlan, PastToRate } from "../../plans/past-to-rate";
+
+// «Com ha anat?» de mostra (els botons criden l'acció real, que sense sessió respon que ha caducat).
+const PAST: PastPlan[] = [
+  { eventId: "00000000-0000-4000-8000-000000000001", title: "Taller de ceràmica creativa", startAt: "2026-11-21T17:00:00Z", allDay: false, place: "Ateneu Igualadí, Igualada" },
+  { eventId: "00000000-0000-4000-8000-000000000002", title: "Festival DAU", startAt: "2026-11-14T00:00:00Z", allDay: true, place: "Fabra i Coats, Barcelona" },
+];
 
 // Vista prèvia amb dades inventades, NOMÉS en desenvolupament (npm run dev): per provar la UI sense sessió.
 const ZONES: Zone[] = [
@@ -55,11 +62,12 @@ export default function DevPreview() {
         venue_wheelchair: i % 2 ? "yes" : "unknown", user_state: d === 3 && i === 1 ? "going" : null,
         dismiss_reason: null, note: null, sources: [{ name: "Font de mostra", url: null }],
         zone_name: city === "Barcelona" ? "Barcelona" : "Igualada", zone_km: km, has_unseen_changes: false,
+        rating: null, disliked_repeat: false,
       });
     });
   }
   return (
     <EventBrowser mode="calendar" weekStart={start} initialDay={todayKey()} events={events} prefs={PREFS}
-                  zones={ZONES} demo />
+                  zones={ZONES} demo banner={<PastToRate key="past-to-rate" plans={PAST} />} />
   );
 }

@@ -38,6 +38,10 @@ export type AppEvent = {
   zone_name: string | null;
   zone_km: number | null;
   has_unseen_changes: boolean;
+  /** «Com ha anat?» un cop passat: 1 = 👍, -1 = 👎 (migració 20261128000000). */
+  rating: -1 | 1 | null;
+  /** Repetició d'un pla que l'usuari ha valorat 👎 (mateixa sèrie, o local/font amb títol semblant): no es mostra. */
+  disliked_repeat: boolean;
 };
 
 export type Zone = { id: string; name: string; radius_km: number; active: boolean; lat?: number; lon?: number };

@@ -3,7 +3,7 @@
 import { CalendarPlus, CheckCircle2, ChevronDown, Clock, ChevronLeft, ChevronRight, Euro, MapPin, Plus, Search, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CATEGORIES, DISMISS_REASONS } from "@/lib/categories";
 import { MONTHS_SHORT, WEEKDAYS_SHORT, addDays, dayLabel, local } from "@/lib/dates";
 import { googleCalendarUrl } from "@/lib/links";
@@ -85,6 +85,8 @@ type Props = (CalendarProps | ListProps) & {
   prefs: Prefs;
   zones: Zone[];
   demo?: boolean;
+  /** Bloc sota la capçalera (p. ex. «Com ha anat?» a Els meus plans). */
+  banner?: ReactNode;
 };
 
 const isMine = (e: AppEvent) => e.user_state === "going" || e.user_state === "interested";
@@ -124,7 +126,9 @@ export function EventBrowser(props: Props) {
       (e) =>
         e.user_state !== "dismissed" &&
         (!q || [e.title, e.venue_name, e.city, ...e.tags].join(" ").toLowerCase().includes(q)) &&
-        (isMine(e) || !isBlocked(e, blocked)),
+        (isMine(e) || !isBlocked(e, blocked)) &&
+        // Repeticions d'un pla valorat 👎 («Com ha anat?»): no es tornen a mostrar.
+        (isMine(e) || !e.disliked_repeat),
     );
     const shown = base.filter((e) => isMine(e) || passesQuick(e, filters));
     const shownIds = new Set(shown.map((e) => e.id));
@@ -381,6 +385,7 @@ export function EventBrowser(props: Props) {
         )}
       </header>
 
+      {props.banner}
       {error && <p className="mb-2 rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-fg">{error}</p>}
 
       <main className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3.5 md:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
