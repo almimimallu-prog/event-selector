@@ -3,6 +3,8 @@
 import { CalendarDays, CircleCheck, GraduationCap, Image as ImageIcon, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 const ITEMS = [
   { href: "/", label: "Calendari", short: "Calendari", icon: CalendarDays },
@@ -20,6 +22,7 @@ export function AppNav() {
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   return (
     <>
+      <UserBadge />
       <nav className="hidden gap-1 md:flex" aria-label="Seccions">
         {[...ITEMS.slice(0, 4), ...DESKTOP_ONLY, ITEMS[4]].map(({ href, label }) => (
           <Link key={href} href={href}
@@ -41,6 +44,33 @@ export function AppNav() {
         ))}
       </nav>
     </>
+  );
+}
+
+/** Qui ha entrat (l'app és multiusuari): inicial i correu, amb enllaç a Configuració. Llegeix la sessió del navegador. */
+function UserBadge() {
+  const [email, setEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+    let cancelled = false;
+    supabase.auth.getSession()
+      .then(({ data }) => { if (!cancelled) setEmail(data.session?.user.email ?? null); })
+      .catch(() => { /* sense sessió llegible: no es mostra res */ });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => setEmail(session?.user.email ?? null));
+    return () => { cancelled = true; listener.subscription.unsubscribe(); };
+  }, []);
+
+  if (!email) return null;
+  const name = email.split("@")[0];
+  return (
+    <Link href="/configuracio" title={`Sessió iniciada com a ${email}`} aria-label={`Usuari: ${email}. Obrir Configuració`}
+          className="order-last ml-auto inline-flex min-w-0 max-w-[45vw] items-center gap-1.5 rounded-full border border-line bg-surface py-0.5 pr-2.5 pl-0.5 text-sm text-fg-2 hover:bg-surface-2 md:order-none md:max-w-56">
+      <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-surface uppercase">
+        {name.charAt(0)}
+      </span>
+      <span className="truncate">{name}</span>
+    </Link>
   );
 }
 
