@@ -1,9 +1,9 @@
-import { EventBrowser } from "@/components/event-browser";
-import { loadEvents, loadSettings } from "@/lib/data";
-import { addDays, madridMidnight, todayKey } from "@/lib/dates";
+import { PlansView } from "@/components/plans/plans-view";
+import { loadSettings } from "@/lib/data";
+import { isValidKey, todayKey } from "@/lib/dates";
+import { loadPlans } from "@/lib/plans";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import type { Kind } from "@/lib/types";
 import { type PastPlan, PastToRate } from "./past-to-rate";
 
 export const metadata = { title: "Els meus plans · Event Selector" };
@@ -34,22 +34,19 @@ async function loadPastToRate(supabase: SupabaseClient, now: Date): Promise<Past
     .sort((a, b) => b.startAt.localeCompare(a.startAt)); // el més recent primer
 }
 
-// Tot el que has marcat amb ⭐ o ✅, de qualsevol tipus, per ordre de data.
-export default async function PlansPage() {
+// Tot el que has marcat amb ⭐ o ✅: el mes, una targeta per dia i, a part, el que no té dia fix.
+export default async function PlansPage({ searchParams }: PageProps<"/plans">) {
+  const { dia } = await searchParams;
   const today = todayKey();
-  const from = madridMidnight(today);
-  const to = madridMidnight(addDays(today, 365));
   const supabase = await createClient();
-  const kinds: Kind[] = ["session", "long_running", "course"];
-  const [{ prefs, zones }, toRate, ...lists] = await Promise.all([
+  const [{ prefs, zones }, toRate, events] = await Promise.all([
     loadSettings(supabase),
     loadPastToRate(supabase, new Date()),
-    ...kinds.map((k) => loadEvents(supabase, from, to, k, true)),
+    loadPlans(supabase, today),
   ]);
   return (
-    <EventBrowser mode="list" title="Els meus plans" sort="date"
-                  emptyText="Encara no has marcat res. Fes servir ⭐ M'interessa o ✅ Hi vaig a qualsevol esdeveniment."
-                  events={lists.flat()} prefs={prefs} zones={zones}
-                  banner={toRate.length > 0 ? <PastToRate key="past-to-rate" plans={toRate} /> : null} />
+    <PlansView events={events} prefs={prefs} zones={zones} today={today}
+               initialDay={typeof dia === "string" && isValidKey(dia) ? dia : null}
+               banner={toRate.length > 0 ? <PastToRate key="past-to-rate" plans={toRate} defaultOpen={false} /> : null} />
   );
 }

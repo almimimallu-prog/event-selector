@@ -17,10 +17,11 @@ const CHECKED: Record<Category, string> = {
   dating: "has-[:checked]:bg-dating-soft has-[:checked]:text-dating",
 };
 
-export function AddForm({ today }: { today: string }) {
+export function AddForm({ today, backToPlans = false }: { today: string; backToPlans?: boolean }) {
   const [state, action, pending] = useActionState<AddState, FormData>(addPlan, { status: "idle" });
   return (
     <form action={action} className="flex flex-col gap-3.5 rounded-2xl border border-line bg-surface p-5">
+      {backToPlans && <input type="hidden" name="back" value="plans" />}
       <label className={label}>
         Què és? *
         <input name="title" required minLength={3} placeholder="p. ex. Concert de jazz a l'Apolo" className={input} />

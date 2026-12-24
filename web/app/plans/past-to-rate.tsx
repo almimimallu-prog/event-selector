@@ -70,9 +70,9 @@ function PlanRow({ plan, onDone }: { plan: PastPlan; onDone: (message: string | 
 }
 
 /** «Com ha anat?»: plans passats per valorar, a sobre d'Els meus plans. */
-export function PastToRate({ plans }: { plans: PastPlan[] }) {
+export function PastToRate({ plans, defaultOpen = true }: { plans: PastPlan[]; defaultOpen?: boolean }) {
   const [done, setDone] = useState<Set<string>>(new Set());
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(defaultOpen);
   const [showAll, setShowAll] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const pending = plans.filter((p) => !done.has(p.eventId));

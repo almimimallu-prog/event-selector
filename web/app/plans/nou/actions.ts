@@ -49,5 +49,5 @@ export async function addPlan(_prev: AddState, form: FormData): Promise<AddState
   });
   if (error) return { status: "error", message: `No s'ha pogut desar (${error.message}).` };
   revalidatePath("/", "layout");
-  redirect(`/?week=${day}`);
+  redirect(get("back") === "plans" ? `/plans?dia=${day}` : `/?week=${day}`);
 }
