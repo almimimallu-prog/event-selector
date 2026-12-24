@@ -31,6 +31,8 @@ CSV_URL = (
 # API del portal (CKAN datastore): les mateixes files i columnes que el CSV, per pàgines. Des de GitHub Actions la
 # descàrrega del CSV respon 403 (des del 23/10/2026); l'API va per un altre camí. El CSV queda de reserva.
 DATASTORE_URL = "https://opendata-ajuntament.barcelona.cat/data/api/action/datastore_search"
+# Fitxa pública de l'activitat: el web només mira el número del final, el text del davant és lliure.
+GUIA_URL = "https://guia.barcelona.cat/ca/detall/agenda_{}.html"
 PAGE_SIZE = 1000
 MAX_DAILY_EXPANSION_DAYS = 6
 REGISTRATION_ATTRS = {"Inscripcions", "Reserves", "Informació i reserves", "Venda d'entrades"}
@@ -185,6 +187,8 @@ def parse_rows(rows: list[dict], today: date, until: date, zones=DEFAULT_ZONES) 
 
         category = from_keywords(title)
         registration_url, url = _links(row)
+        # Moltes files no porten cap web: sense això la font no es pot obrir.
+        url = url or GUIA_URL.format(row["register_id"])
         road = " ".join(p for p in (row.get("addresses_road_name"), row.get("addresses_start_street_number")) if p)
         town = (row.get("addresses_town") or "").strip().title() or None
         base = dict(
