@@ -7,6 +7,7 @@ import {
 import { useEffect, useState } from "react";
 import { CATEGORIES, DISMISS_REASONS } from "@/lib/categories";
 import { WEEKDAYS, local, shortDate } from "@/lib/dates";
+import { signupLink } from "@/lib/duplicates";
 import { googleCalendarUrl, mapsUrl } from "@/lib/links";
 import { nearestZoneLabel, type Score } from "@/lib/ranking";
 import { createClient } from "@/lib/supabase/client";
@@ -68,6 +69,7 @@ export function EventDetail(props: Props) {
   const where = [event.venue_name, event.city].filter(Boolean).join(", ");
   const km = nearestZoneLabel(event);
   const price = priceLabel(event);
+  const signup = signupLink(event);
   const otherSessions = series?.key === event.series_key ? series.items.filter((s) => s.id !== event.id) : [];
 
   async function share() {
@@ -150,9 +152,9 @@ export function EventDetail(props: Props) {
           <a href={googleCalendarUrl(event)} target="_blank" rel="noopener noreferrer" className={btn} data-gcal>
             <CalendarPlus size={17} /> Google Calendar <Kbd k="G" />
           </a>
-          {event.registration_url && (
-            <a href={event.registration_url} target="_blank" rel="noopener noreferrer" className={btn}>
-              <Ticket size={17} /> Entrades / inscripció
+          {signup && (
+            <a href={signup.url} target="_blank" rel="noopener noreferrer" className={btn}>
+              <Ticket size={17} /> {signup.label}
             </a>
           )}
           <button type="button" onClick={share} className={btn}><Share2 size={17} /> Compartir</button>

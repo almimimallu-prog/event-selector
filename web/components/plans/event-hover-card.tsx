@@ -3,6 +3,7 @@
 import { CheckCircle2, Clock, MapPin, Star, Ticket } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { dayLabel, local } from "@/lib/dates";
+import { signupLink } from "@/lib/duplicates";
 import { mapsUrl } from "@/lib/links";
 import { dayOf } from "@/lib/plans";
 import { nearestZoneLabel } from "@/lib/ranking";
@@ -58,6 +59,7 @@ export function EventHoverCard({ event, anchor, onToggle, onOpen, onEnter, onLea
 
   const where = [event.venue_name, event.city, nearestZoneLabel(event)].filter(Boolean).join(" · ");
   const price = priceLabel(event);
+  const signup = signupLink(event);
   const about = explanation(event);
   const description = event.description?.trim();
   const maps = mapsUrl(event);
@@ -92,7 +94,7 @@ export function EventHoverCard({ event, anchor, onToggle, onOpen, onEnter, onLea
         {event.sources.filter((s) => s.url).map((s) => (
           <a key={s.name + s.url} href={s.url!} target="_blank" rel="noopener noreferrer" className={link}>{s.name}</a>
         ))}
-        {event.registration_url && <a href={event.registration_url} target="_blank" rel="noopener noreferrer" className={link}>Entrades</a>}
+        {signup && <a href={signup.url} target="_blank" rel="noopener noreferrer" className={link}>{signup.label}</a>}
         {maps && <a href={maps} target="_blank" rel="noopener noreferrer" className={link}>Mapa</a>}
       </p>
     </div>

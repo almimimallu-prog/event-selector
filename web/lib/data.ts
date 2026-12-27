@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { preferSources } from "./duplicates";
 import { type AppEvent, type Kind, type Learning, NO_LEARNING, type Prefs, type Zone } from "./types";
 
 const DEFAULT_PREFS: Omit<Prefs, "learning"> = {
@@ -43,5 +44,5 @@ export async function loadEvents(
     events.push(...((data ?? []) as AppEvent[]));
     if (!data || data.length < 1000) break;
   }
-  return events;
+  return preferSources(events);
 }
