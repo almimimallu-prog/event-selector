@@ -13,7 +13,7 @@ function Why({ via }: { via: Discovery["found_via"] }) {
   if (!via.length) return null;
   return (
     <p className="line-clamp-2 text-xs text-fg-3">
-      Enllaçat des de{" "}
+      Trobat a través de{" "}
       {via.map((v, i) => (
         <span key={v.name}>
           {i > 0 && (i === via.length - 1 ? " i " : ", ")}

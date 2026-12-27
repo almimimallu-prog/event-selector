@@ -264,8 +264,9 @@ def explore_web(client, store: Store, settings, now: datetime, zones) -> None:
     profile = (lambda h: instagram.fetch_profile(client, token, ig_user_id, h)) if token and ig_user_id else None
     reader = explore.gemini_reader(client, settings.gemini_api_key, now, lambda usage: record_llm_usage(store, usage))
     try:
-        totals = explore.run(store, client, reader, now, zones, profile)
-        print(f"✓ Descobrir: {totals['visited']} webs mirats · {totals['found']} amb actes · {totals['queued']} nous a la cua")
+        totals = explore.run(store, client, reader, now, zones, profile, tavily_key=settings.tavily_api_key)
+        print(f"✓ Descobrir: {totals['visited']} webs mirats · {totals['found']} amb actes · {totals['queued']} nous a la cua · "
+              f"{totals['searches']} cerques")
     except Exception as exc:  # p. ex. migració 20261225000000_discoveries.sql encara no aplicada
         print(f"· Descobrir: {type(exc).__name__}: {exc}")
 

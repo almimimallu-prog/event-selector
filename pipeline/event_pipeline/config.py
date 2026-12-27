@@ -15,6 +15,7 @@ class Settings:
     supabase_service_role_key: str
     gemini_api_key: str
     groq_api_key: str | None
+    tavily_api_key: str | None = None
 
 
 def load_settings() -> Settings:
@@ -27,4 +28,5 @@ def load_settings() -> Settings:
         supabase_service_role_key=os.environ["SUPABASE_SERVICE_ROLE_KEY"],
         gemini_api_key=os.environ["GEMINI_API_KEY"],
         groq_api_key=os.getenv("GROQ_API_KEY") or None,
+        tavily_api_key=os.getenv("TAVILY_API_KEY") or None,
     )

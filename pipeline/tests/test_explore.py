@@ -164,7 +164,7 @@ def test_run_finds_a_site_from_a_caption_and_queues_its_links():
         ("Concert de jazz", False, "musica"), ("Festival de Girona", True, "fires")]
     assert rows["botiga.cat"]["status"] == "empty"
     assert (rows["colla.cat"]["status"], rows["colla.cat"]["depth"]) == ("queued", 2)
-    assert totals == {"queued": 3, "visited": 2, "found": 1}
+    assert totals == {"queued": 3, "visited": 2, "found": 1, "searches": 0}
 
 
 def test_llm_reads_pages_without_structured_data_until_the_budget_ends():
@@ -183,7 +183,7 @@ def test_llm_reads_pages_without_structured_data_until_the_budget_ends():
     store = FakeStore(discoveries=[{"id": h, "host": f"{h}.cat", "url": f"https://{h}.cat/", **row} for h in ("a", "b")])
     with _client({"https://a.cat/": text, "https://b.cat/": text}) as client:
         totals = explore.run(store, client, llm, NOW)
-    assert totals == {"queued": 0, "visited": 1, "found": 1}
+    assert totals == {"queued": 0, "visited": 1, "found": 1, "searches": 0}
     assert sorted(r["status"] for r in store.tables["discoveries"]) == ["found", "queued"]  # el segon, un altre dia
 
 

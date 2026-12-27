@@ -41,7 +41,7 @@ export function DiscoverView({ groups, demo }: { groups: TopicGroup[]; demo?: bo
       <main className="flex flex-col gap-6">
         <div>
           <h1 className="font-display text-2xl font-medium">{SECTIONS.discover}</h1>
-          <p className="text-sm text-fg-2">Llocs i actes nous que he trobat seguint els enllaços de les teves fonts. A l&apos;Agenda només hi passa el que marquis.</p>
+          <p className="text-sm text-fg-2">Llocs i actes nous que he trobat seguint els enllaços de les teves fonts i fent cerques a l&apos;atzar. A l&apos;Agenda només hi passa el que marquis.</p>
         </div>
         {groups.length > 1 && (
           <nav aria-label="Temes" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">

@@ -58,10 +58,25 @@ export async function countNewDiscoveries(supabase: SupabaseClient, since: strin
   return error ? 0 : count ?? 0;
 }
 
+/** «No m'interessa» fa baixar el tema a poc a poc, i mai del tot (mateixa regla que pipeline/event_pipeline/search.py). */
+const PATIENCE = 4;
+const MIN_TOPIC_WEIGHT = 0.2;
+
+function topicWeights(discoveries: Discovery[], marks: DiscoveryMark[]): (topic: Topic) => number {
+  const topics = new Map(discoveries.map((d) => [d.id, d.topic]));
+  const count = (topic: Topic, dismissed: boolean) =>
+    marks.filter((m) => (m.action === "dismissed") === dismissed && topics.get(m.discovery_id) === topic).length;
+  return (topic) => {
+    const likes = count(topic, false) + PATIENCE;
+    return Math.max(MIN_TOPIC_WEIGHT, likes / (likes + count(topic, true)));
+  };
+}
+
 /** Troballes vigents agrupades per tema; dins de cada tema, i entre temes, primer les més prometedores. */
 export function groupFindings(discoveries: Discovery[], marks: DiscoveryMark[], prefs: Prefs, today: string): TopicGroup[] {
   const marked = new Set(marks.map((m) => `${m.discovery_id}|${m.event_key}`));
   const blocked = [...prefs.blocked_tags, ...prefs.common_blocked_tags];
+  const topicWeight = topicWeights(discoveries, marks);
   const groups = new Map<Topic, Finding[]>();
   for (const discovery of discoveries) {
     if (marked.has(`${discovery.id}|`)) continue;
@@ -70,7 +85,7 @@ export function groupFindings(discoveries: Discovery[], marks: DiscoveryMark[], 
     if (!events.length) continue;
     const topic = discovery.topic && discovery.topic in TOPICS ? discovery.topic : "altres";
     const interest = events.reduce((sum, e) => sum + categoryWeight(e.category, prefs), 0) / events.length;
-    const finding = { discovery, events, isPlace: discovery.events_count >= PLACE_MIN_EVENTS, rank: discovery.score * (0.5 + interest) };
+    const finding = { discovery, events, isPlace: discovery.events_count >= PLACE_MIN_EVENTS, rank: discovery.score * (0.5 + interest) * topicWeight(topic) };
     groups.set(topic, [...(groups.get(topic) ?? []), finding]);
   }
   return [...groups]

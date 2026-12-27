@@ -1,5 +1,5 @@
 """Exploració automàtica per a «Descobrir»: estira els enllaços de les fonts que ja se segueixen, mira els webs nous i
-desa els que tenen actes futurs. A partir d'un web bo també es miren els seus enllaços, fins a MAX_DEPTH salts.
+desa els que tenen actes futurs. També en busca amb unes quantes cerques a l'atzar (search.py). A partir d'un web bo també es miren els seus enllaços, fins a MAX_DEPTH salts.
 
 No afegeix res al calendari: les troballes esperen a la taula discoveries fins que l'usuari en segueix el web o en marca
 un acte. S'executa al final del pipeline, perquè la quota de Gemini sigui primer per a les fonts seguides.
@@ -14,6 +14,7 @@ import random
 import re
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -21,7 +22,7 @@ from datetime import datetime, timedelta
 
 import httpx
 
-from . import crawl
+from . import crawl, search
 from .adapters import instagram, jsonld, tribe
 from .clean import html_to_text, json_ld_events
 from .config import TIMEZONE
@@ -37,6 +38,8 @@ MAX_SECONDS = 12 * 60    # el pipeline té 60 minuts en total
 WORKERS = 6              # webs diferents que es llegeixen alhora (de cada un, una pàgina rere l'altra)
 MAX_NEW = 150            # webs nous a la cua per execució
 MAX_DEPTH = 3
+SEARCH_SHARE = 1 / 3     # part de les visites reservada als webs que venen de cerques
+MAX_PER_SEARCH = 5       # webs nous de cada cerca
 RANDOM_SHARE = 1 / 3     # part de les visites que es trien a l'atzar, no per nombre d'enllaços
 SEED_PAGES = 8           # pàgines de fonts seguides que es repassen cada dia (van rotant)
 PROFILE_LOOKUPS = 8      # perfils d'Instagram seguits dels quals es busca el web
@@ -222,12 +225,14 @@ class Candidates:
     found: dict[str, dict] = field(default_factory=dict)
 
     def add(self, urls: Iterable[str], via: str, via_url: str | None = None, depth: int = 1,
-            from_event: bool = False) -> None:
+            from_event: bool = False, keep_url: bool = False) -> None:
         for url in urls:
             site = crawl.site_of(url)
             if not site or site[0] in self.skip:
                 continue
-            entry = self.found.setdefault(site[0], {"url": site[1], "via": {}, "depth": depth, "events": set()})
+            # Una cerca ja porta a la pàgina que interessa, no a la portada (tret de les botigues d'entrades).
+            page = url if keep_url and crawl.host_of(url) == site[0] else site[1]
+            entry = self.found.setdefault(site[0], {"url": page, "via": {}, "depth": depth, "events": set()})
             if from_event:
                 entry["events"].add(via)
             entry["via"].setdefault(via, via_url)
@@ -274,12 +279,51 @@ def _seed_pages(sources: list[dict], fetcher, out: Candidates, now: datetime) ->
             out.add(crawl.outgoing(fetcher, urls), source["name"], source["url"])
 
 
+def _taste(store, rows: list[dict]) -> search.Taste:
+    """Què agrada i què no, per temes: plans marcats, webs seguits i «No m'interessa» de les troballes."""
+    marks = store.select("discovery_marks", select="discovery_id,action", order="discovery_id", limit="1000")
+    plans = store.select("user_events", select="events(title,category,tags)", state="in.(interested,going)",
+                         order="event_id", limit="1000")
+    topics = {r["id"]: r.get("topic") for r in rows}
+    liked = Counter(topic_of(e["title"], e.get("category"), *(e.get("tags") or [])) for p in plans if (e := p.get("events")))
+    liked.update(r["topic"] for r in rows if r["status"] == "followed" and r.get("topic"))
+    liked.update(t for m in marks if m["action"] != "dismissed" and (t := topics.get(m["discovery_id"])))
+    return search.Taste(liked, Counter(t for m in marks if m["action"] == "dismissed" and (t := topics.get(m["discovery_id"]))))
+
+
+def _seed_searches(store, rows: list[dict], events: list[dict], out: Candidates, find: search.SearchFn, zones, now: datetime,
+                   rng: random.Random) -> int:
+    """Cerques a l'atzar. Retorna quantes se n'han fet; si Tavily falla, l'exploració continua sense."""
+    cities, done = Counter((e.get("city") or "").lower() for e in events), 0
+    for query in search.queries(_taste(store, rows), cities, zones, now, rng):
+        try:
+            urls = find(query)
+        except search.SearchStopped as exc:
+            print(f"· Cerques aturades: {exc}")
+            break
+        except (httpx.HTTPError, ValueError) as exc:
+            print(f"· Cerca «{query}»: {type(exc).__name__}")
+            continue
+        done += 1
+        fresh = {site[0]: u for u in reversed(urls) if (site := crawl.site_of(u)) and site[0] not in out.skip}
+        out.add(list(reversed(fresh.values()))[:MAX_PER_SEARCH], f"{search.VIA} «{query}»", keep_url=True)
+    return done
+
+
+def _from_search(row: dict) -> bool:
+    return any(v["name"].startswith(search.VIA) for v in row.get("found_via") or [])
+
+
 def _choose(queue: list[dict], count: int, rng: random.Random) -> list[dict]:
-    """Primer els més enllaçats, i una part a l'atzar perquè també surtin webs que gairebé ningú enllaça."""
-    ordered = sorted(queue, key=lambda r: (-r["priority"], r["depth"], r["host"]))
+    """Una part, de les cerques; de la resta, primer els més enllaçats i uns quants a l'atzar, perquè també surtin webs
+    que gairebé ningú enllaça."""
+    searched = [r for r in queue if r.get("status") == "queued" and _from_search(r)]
+    lucky = rng.sample(searched, min(round(count * SEARCH_SHARE), len(searched)))
+    picked, count = {r["host"] for r in lucky}, count - len(lucky)
+    ordered = sorted((r for r in queue if r["host"] not in picked), key=lambda r: (-r["priority"], r["depth"], r["host"]))
     top = ordered[:count - round(count * RANDOM_SHARE)]
     rest = ordered[len(top):]
-    return top + rng.sample(rest, min(count - len(top), len(rest)))
+    return lucky + top + rng.sample(rest, min(count - len(top), len(rest)))
 
 
 def _priority(candidate: dict) -> int:
@@ -342,17 +386,18 @@ def _read_all(rows: list[dict], fetcher, llm: ExtractFn, known: Known, zones, no
 def load_known(store, now: datetime) -> tuple[Known, list[dict], list[dict]]:
     """(el que ja hi ha a l'app, fonts, esdeveniments futurs)."""
     sources = _all(store, "sources", select="id,name,type,url,handle,status,config")
-    events = _all(store, "events", select="id,title,start_at,url,registration_url", start_at=f"gte.{now.isoformat()}")
+    events = _all(store, "events", select="id,title,start_at,url,registration_url,city", start_at=f"gte.{now.isoformat()}")
     days = {(_norm(e["title"]), datetime.fromisoformat(e["start_at"]).astimezone(TIMEZONE).date().isoformat()) for e in events}
     hosts = {h for s in sources if s["type"] != "instagram" and (h := crawl.host_of(s.get("url") or ""))}
     return Known(hosts, days), sources, events
 
 
 def run(store, client: httpx.Client, llm: ExtractFn, now: datetime, zones=DEFAULT_ZONES, profile=None,
-        max_visits: int = MAX_VISITS, rng: random.Random | None = None) -> dict[str, int]:
-    """Afegeix webs a la cua i en visita uns quants. Retorna {"queued", "visited", "found"}."""
+        max_visits: int = MAX_VISITS, rng: random.Random | None = None, tavily_key: str | None = None) -> dict[str, int]:
+    """Afegeix webs a la cua i en visita uns quants. Retorna {"queued", "visited", "found", "searches"}."""
+    rng = rng or random.Random()
     deadline = time.monotonic() + MAX_SECONDS
-    rows = _all(store, "discoveries", select="id,host,url,status,depth,priority,found_at,next_visit_at")
+    rows = _all(store, "discoveries", select="id,host,url,status,depth,priority,found_at,next_visit_at,topic,found_via")
     known, sources, events = load_known(store, now)
     fetcher = crawl.Fetcher(client)
     candidates = Candidates(known.hosts | {r["host"] for r in rows})
@@ -362,14 +407,18 @@ def run(store, client: httpx.Client, llm: ExtractFn, now: datetime, zones=DEFAUL
     for event in events:
         candidates.add([u for u in (event["url"], event["registration_url"]) if u], f"l'acte «{event['title'][:60]}»", event["url"],
                        from_event=True)
+    searches = 0
+    if tavily_key:
+        find = search.tavily(client, tavily_key, sorted(known.hosts))
+        searches = _seed_searches(store, rows, events, candidates, find, zones, now, rng)
     new = _new_rows(candidates, now)
     if new:
         rows += store.insert("discoveries", new)
 
     due = [r for r in rows if r["status"] in ("queued", "found", "empty", "skipped") and r["host"] not in known.hosts
            and datetime.fromisoformat(r["next_visit_at"]) <= now]
-    totals, outlinks = {"queued": len(new), "visited": 0, "found": 0}, Candidates(candidates.skip | {r["host"] for r in rows})
-    chosen = _choose(due, max_visits, rng or random.Random())
+    totals, outlinks = {"queued": len(new), "visited": 0, "found": 0, "searches": searches}, Candidates(candidates.skip | {r["host"] for r in rows})
+    chosen = _choose(due, max_visits, rng)
     for row, site, values in _read_all(chosen, fetcher, llm, known, zones, now, deadline):
         store.update("discoveries", values, id=f"eq.{row['id']}")
         totals["visited"] += 1
@@ -448,7 +497,7 @@ def main() -> None:
         token, ig_user = os.getenv("INSTAGRAM_TOKEN"), os.getenv("INSTAGRAM_USER_ID")
         profile = (lambda h: instagram.fetch_profile(client, token, ig_user, h)) if token and ig_user else None
         reader = gemini_reader(client, settings.gemini_api_key, now, lambda usage: None, args.llm)
-        totals = run(store, client, reader, now, load_zones(real), profile, args.visits)
+        totals = run(store, client, reader, now, load_zones(real), profile, args.visits, tavily_key=settings.tavily_api_key)
     with open(args.out, "w", encoding="utf-8") as out:
         json.dump(list(store.rows.values()), out, ensure_ascii=False, indent=1)
     print(totals)
