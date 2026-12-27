@@ -1,34 +1,36 @@
 "use client";
 
-import { CalendarDays, CircleCheck, GraduationCap, Image as ImageIcon, Settings } from "lucide-react";
+import { CalendarDays, CircleCheck, Compass, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
+/** Els noms de les seccions, en un sol lloc. */
+export const SECTIONS = { agenda: "Agenda", plans: "Marcats", discover: "Troballes" };
+
 const ITEMS = [
-  { href: "/", label: "Calendari", short: "Calendari", icon: CalendarDays },
-  { href: "/exposicions", label: "Exposicions", short: "Exposicions", icon: ImageIcon },
-  { href: "/cursos", label: "Cursos", short: "Cursos", icon: GraduationCap },
-  { href: "/plans", label: "Els meus plans", short: "Plans", icon: CircleCheck },
+  { href: "/", label: SECTIONS.agenda, short: SECTIONS.agenda, icon: CalendarDays },
+  { href: "/plans", label: SECTIONS.plans, short: SECTIONS.plans, icon: CircleCheck },
+  { href: "/descobrir", label: SECTIONS.discover, short: SECTIONS.discover, icon: Compass },
   { href: "/configuracio", label: "Configuració", short: "Ajustos", icon: Settings },
 ];
-// Només a l'escriptori, per no afegir una sisena icona al mòbil: a «Descobrir» s'hi arriba des del Calendari i a
-// «Per revisar», des de Configuració.
-const DESKTOP_ONLY = [{ href: "/descobrir", label: "Descobrir" }, { href: "/revisar", label: "Per revisar" }];
+// Només a l'escriptori: al mòbil s'hi arriba des de Configuració.
+const DESKTOP_ONLY = { href: "/revisar", label: "Per revisar" };
 
 /** Escriptori: pestanyes a la capçalera. Mòbil: barra inferior fixa. */
-export function AppNav() {
+export function AppNav({ newDiscoveries = 0 }: { newDiscoveries?: number }) {
   const path = usePathname();
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   return (
     <>
       <UserBadge />
       <nav className="hidden gap-1 md:flex" aria-label="Seccions">
-        {[...ITEMS.slice(0, 4), ...DESKTOP_ONLY, ITEMS[4]].map(({ href, label }) => (
+        {[...ITEMS.slice(0, 3), DESKTOP_ONLY, ITEMS[3]].map(({ href, label }) => (
           <Link key={href} href={href}
                 className={`rounded-full px-3 py-1 text-sm font-medium ${active(href) ? "bg-accent-soft text-accent" : "text-fg-2 hover:bg-surface-2"}`}>
             {label}
+            {href === "/descobrir" && <NewBadge count={newDiscoveries} className="ml-1.5" />}
           </Link>
         ))}
       </nav>
@@ -37,14 +39,26 @@ export function AppNav() {
         aria-label="Seccions"
       >
         {ITEMS.map(({ href, label, short, icon: Icon }) => (
-          <Link key={href} href={href} aria-label={label}
-                className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] ${active(href) ? "text-accent" : "text-fg-3"}`}>
+          <Link key={href} href={href}
+                aria-label={href === "/descobrir" && newDiscoveries ? `${label}, ${newDiscoveries} de noves` : label}
+                className={`relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] ${active(href) ? "text-accent" : "text-fg-3"}`}>
             <Icon size={21} />
             {short}
+            {href === "/descobrir" && <NewBadge count={newDiscoveries} className="absolute top-1 left-1/2 ml-1.5" />}
           </Link>
         ))}
       </nav>
     </>
+  );
+}
+
+/** Quantes troballes noves hi ha des de l'última visita. */
+function NewBadge({ count, className }: { count: number; className: string }) {
+  if (!count) return null;
+  return (
+    <span aria-label={`${count} de noves`} className={`rounded-full bg-accent px-1.5 text-[11px] font-semibold text-surface ${className}`}>
+      {count}
+    </span>
   );
 }
 

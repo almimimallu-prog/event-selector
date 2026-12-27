@@ -1,20 +1,22 @@
 "use client";
 
-import { CalendarPlus, CheckCircle2, ChevronDown, Clock, ChevronLeft, ChevronRight, Compass, Euro, MapPin, Plus, Search, Star } from "lucide-react";
+import { CalendarPlus, CheckCircle2, ChevronDown, Clock, ChevronLeft, ChevronRight, Euro, MapPin, Plus, Search, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CATEGORIES, DISMISS_REASONS } from "@/lib/categories";
 import { MONTHS_SHORT, WEEKDAYS_SHORT, addDays, dayLabel, local } from "@/lib/dates";
+import { EXTRA_KINDS, extrasOfDay } from "@/lib/day-extras";
 import { googleCalendarUrl } from "@/lib/links";
 import { zoneLabel } from "@/lib/zones";
 import { score as computeScore, isBlocked, type Score } from "@/lib/ranking";
-import type { AppEvent, Category, Prefs, Zone } from "@/lib/types";
+import type { AppEvent, Category, Kind, Prefs, Zone } from "@/lib/types";
 import { AppNav, Brand } from "./app-nav";
 import { EventDetail } from "./event-detail";
 import { EventRow } from "./event-row";
 import { GeoEditor } from "./geo-editor";
 import { type Hours, HoursPanel, hoursLabel } from "./hours-filter";
+import { KindSwitch, agendaHref } from "./kind-switch";
 import { useMarks } from "./use-marks";
 
 // Filtres ràpids de la pantalla principal: es recorden en aquest navegador.
@@ -72,21 +74,27 @@ function passesQuick(e: AppEvent, f: QuickFilters): boolean {
 }
 
 // Quants suggeriments es mostren d'entrada (la resta, amb "Veure'n més"). Els plans propis sempre surten.
-const FIRST_CALENDAR = 15;
+const FIRST_CALENDAR = 10;
 const FIRST_LIST = 20;
 
 // Punts de densitat: suggeriments amb aquesta puntuació o més (màxim 3 punts per dia).
 const DENSITY_SCORE = 70;
 
-type CalendarProps = { mode: "calendar"; weekStart: string; initialDay: string; newDiscoveries?: number };
-type ListProps = { mode: "list"; title: string; emptyText: string; sort: "score" | "date" };
+type CalendarProps = { mode: "calendar"; weekStart: string; initialDay: string };
+type ListProps = { mode: "list"; kind: Kind; title: string; emptyText: string; /** Dia on tornar. */ day?: string };
 type Props = (CalendarProps | ListProps) & {
   events: AppEvent[];
   prefs: Prefs;
   zones: Zone[];
+  newDiscoveries?: number;
   demo?: boolean;
   /** Bloc sota la capçalera (p. ex. «Com ha anat?» a Els meus plans). */
   banner?: ReactNode;
+};
+
+const EXTRA_TEXT = {
+  long_running: { title: "Exposicions i activitats en curs", all: "Veure totes les exposicions" },
+  course: { title: "Cursos amb sessió aquest dia", all: "Veure tots els cursos" },
 };
 
 const isMine = (e: AppEvent) => e.user_state === "going" || e.user_state === "interested";
@@ -138,7 +146,7 @@ export function EventBrowser(props: Props) {
 
   const byDay = useMemo(() => {
     const map = new Map<string, AppEvent[]>();
-    for (const e of visible) {
+    for (const e of visible.filter((v) => v.kind === "session")) {
       const key = local(e.start_at).key;
       map.set(key, [...(map.get(key) ?? []), e]);
     }
@@ -150,11 +158,18 @@ export function EventBrowser(props: Props) {
     const plans = pool.filter(isMine).sort((a, b) =>
       (a.user_state === "going" ? 0 : 1) - (b.user_state === "going" ? 0 : 1) || a.start_at.localeCompare(b.start_at));
     const rest = pool.filter((e) => !isMine(e));
-    if (props.mode === "list" && props.sort === "date") rest.sort((a, b) => a.start_at.localeCompare(b.start_at));
-    else rest.sort((a, b) => scores.get(b.id)!.total - scores.get(a.id)!.total);
-    const limit = props.mode === "calendar" ? FIRST_CALENDAR : props.sort === "date" ? Infinity : FIRST_LIST;
+    rest.sort((a, b) => scores.get(b.id)!.total - scores.get(a.id)!.total);
+    const limit = props.mode === "calendar" ? FIRST_CALENDAR : FIRST_LIST;
     const shown = expandedFor === (props.mode === "calendar" ? day : "list") ? rest : rest.slice(0, limit);
-    return { plans, rest: shown, more: rest.length - shown.length, all: [...plans, ...shown] };
+    // Dia a dia: a sota, les exposicions obertes i els cursos d'aquell dia.
+    const extras = props.mode === "calendar"
+      ? EXTRA_KINDS.map((kind) => ({ kind, events: extrasOfDay(visible, kind, day, (e) => scores.get(e.id)!.total) }))
+          .filter((x) => x.events.length > 0)
+      : [];
+    return {
+      plans, rest: shown, more: rest.length - shown.length, total: pool.length, extras,
+      all: [...plans, ...shown, ...extras.flatMap((x) => x.events)],
+    };
   }, [props, byDay, day, visible, scores, expandedFor]);
 
   const selected = ordered.all.find((e) => e.id === selectedId) ?? (showDetail ? null : ordered.all[0] ?? null);
@@ -275,7 +290,7 @@ export function EventBrowser(props: Props) {
 
   const listTitle = props.mode === "calendar" ? dayLabel(day) : props.title;
   const hiddenHere = props.mode === "calendar"
-    ? hiddenByFilters.filter((e) => local(e.start_at).key === day).length
+    ? hiddenByFilters.filter((e) => e.kind === "session" && local(e.start_at).key === day).length
     : hiddenByFilters.length;
 
   return (
@@ -286,9 +301,8 @@ export function EventBrowser(props: Props) {
       <header className="flex max-h-[60dvh] shrink-0 flex-col gap-3 overflow-y-auto py-3 [scrollbar-width:none]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Brand />
-          <AppNav />
-          {/* Al mòbil, tots dos a la mateixa línia. */}
-          <div className="flex max-w-full min-w-0 items-center gap-2 md:contents">
+          <AppNav newDiscoveries={props.newDiscoveries} />
+          <div className="flex max-w-full min-w-0 items-center md:contents">
             <button type="button" aria-expanded={geoOpen} onClick={() => setGeoOpen((o) => !o)}
                     title="Municipis i radi"
                     className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-transparent bg-accent-soft px-3 py-1 text-[13px] font-medium text-accent">
@@ -296,16 +310,6 @@ export function EventBrowser(props: Props) {
               <span className="truncate">{zones.filter((z) => z.active).map(zoneLabel).join(" · ") || "Tria un municipi"}</span>
               <ChevronDown size={14} className={`shrink-0 transition-transform ${geoOpen ? "rotate-180" : ""}`} aria-hidden />
             </button>
-            {props.mode === "calendar" && (
-              <Link href="/descobrir" className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-medium text-fg-2 md:hidden">
-                <Compass size={14} aria-hidden /> Descobrir
-                {!!props.newDiscoveries && (
-                  <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold text-surface" aria-label={`${props.newDiscoveries} troballes noves`}>
-                    {props.newDiscoveries}
-                  </span>
-                )}
-              </Link>
-            )}
           </div>
           <label className="flex min-w-0 flex-1 basis-full items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 md:ml-auto md:max-w-72 md:basis-auto">
             <Search size={17} className="text-fg-3" />
@@ -354,6 +358,8 @@ export function EventBrowser(props: Props) {
         </div>
 
         {hoursOpen && <HoursPanel value={filters.hours} onChange={(hours) => setFilters({ ...filters, hours })} />}
+
+        <KindSwitch current={props.mode === "calendar" ? "session" : props.kind} day={props.mode === "calendar" ? day : props.day} />
 
         {props.mode === "calendar" && (
           <div className="flex items-stretch gap-2">
@@ -413,7 +419,7 @@ export function EventBrowser(props: Props) {
               </Link>
             </h1>
             <span className="text-[13px] text-fg-3 tabular-nums">
-              {ordered.all.length + ordered.more} esdeveniments · {props.mode === "list" && props.sort === "date" ? "per data" : "per puntuació"}
+              {ordered.total} {props.mode === "calendar" ? "actes" : "resultats"} · per puntuació
               {hiddenHere > 0 && <> · {hiddenHere} amagats pels filtres</>}
             </span>
           </div>
@@ -440,6 +446,19 @@ export function EventBrowser(props: Props) {
                 Veure&apos;n {ordered.more} més
               </button>
             )}
+            {ordered.extras.map(({ kind, events: list }) => (
+              <section key={kind} aria-label={EXTRA_TEXT[kind].title}>
+                <SectionLabel>{EXTRA_TEXT[kind].title}</SectionLabel>
+                {list.map((e) => (
+                  <EventRow key={e.id} event={e} score={scores.get(e.id)!.total} selected={e.id === selected?.id}
+                            onSelect={() => select(e.id)} />
+                ))}
+                <Link href={agendaHref(kind, day)}
+                      className="mx-4 my-3 flex items-center justify-center gap-1 rounded-lg border border-line py-2.5 text-sm font-medium text-accent hover:bg-surface-2">
+                  {EXTRA_TEXT[kind].all} <ChevronRight size={15} aria-hidden />
+                </Link>
+              </section>
+            ))}
             {props.mode === "calendar" && ordered.all.length > 0 && (
               <p className="p-4 text-center text-[13px] text-fg-3">Final del dia · llisca o prem → per anar al dia següent</p>
             )}

@@ -44,7 +44,7 @@ export function FoundEventRow({ discoveryId, event, onError, demo }: Props) {
       </div>
       {added ? (
         <Link href={`/plans?dia=${local(event.start_at).key}`} className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-going hover:underline">
-          <Check size={16} aria-hidden /> Als plans
+          <Check size={16} aria-hidden /> A Marcats
         </Link>
       ) : (
         <span className="flex shrink-0 gap-1">

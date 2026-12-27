@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { TOPICS, type TopicGroup } from "@/lib/discover";
-import { AppNav, Brand } from "../app-nav";
+import { AppNav, Brand, SECTIONS } from "../app-nav";
 import { FindingCard } from "./finding-card";
 import { SEEN_COOKIE } from "./seen-cookie";
 
@@ -40,8 +40,8 @@ export function DiscoverView({ groups, demo }: { groups: TopicGroup[]; demo?: bo
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3"><Brand /><AppNav /></header>
       <main className="flex flex-col gap-6">
         <div>
-          <h1 className="font-display text-2xl font-medium">Descobrir</h1>
-          <p className="text-sm text-fg-2">Llocs i actes nous que he trobat seguint els enllaços de les teves fonts. Al Calendari només hi passa el que marquis.</p>
+          <h1 className="font-display text-2xl font-medium">{SECTIONS.discover}</h1>
+          <p className="text-sm text-fg-2">Llocs i actes nous que he trobat seguint els enllaços de les teves fonts. A l&apos;Agenda només hi passa el que marquis.</p>
         </div>
         {groups.length > 1 && (
           <nav aria-label="Temes" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">

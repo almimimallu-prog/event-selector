@@ -4,7 +4,7 @@ import { todayKey } from "@/lib/dates";
 import { groupFindings, loadDiscoveries } from "@/lib/discover";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "Descobrir · Event Selector" };
+export const metadata = { title: "Troballes · Event Selector" };
 
 // Webs i actes nous que ha trobat el rastreig (pipeline/event_pipeline/explore.py), agrupats per temes.
 export default async function DiscoverPage() {

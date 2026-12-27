@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Star, TriangleAlert } from "lucide-react";
+import { CheckCircle2, GraduationCap, Image as ImageIcon, Star, TriangleAlert } from "lucide-react";
 import { CATEGORIES } from "@/lib/categories";
 import { local, shortDate } from "@/lib/dates";
 import { nearestZoneLabel } from "@/lib/ranking";
@@ -37,6 +37,17 @@ export function CategoryChip({ event }: { event: AppEvent }) {
     <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full py-0.5 pr-2 pl-1.5 text-[11px] font-semibold ${cat.soft} ${cat.text}`}>
       <Icon size={13} aria-hidden />
       {cat.label}
+    </span>
+  );
+}
+
+/** Distingeix les exposicions i els cursos dels actes d'un sol dia (que no porten cap marca). */
+export function KindChip({ event }: { event: AppEvent }) {
+  if (event.kind === "session") return null;
+  const [Icon, label] = event.kind === "course" ? [GraduationCap, "Curs"] as const : [ImageIcon, "En curs"] as const;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface py-0.5 pr-2 pl-1.5 text-[11px] font-semibold whitespace-nowrap text-fg-2">
+      <Icon size={13} aria-hidden /> {label}
     </span>
   );
 }
@@ -101,6 +112,8 @@ export function EventRow({ event, score, selected, onSelect, withDate }: Props) 
         </div>
         {explain && <p className="line-clamp-1 text-[13px] text-fg-2">{explain}</p>}
         <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-fg-3">
+          {/* A les llistes d'un sol tipus (amb data) ja ho diu el títol. */}
+          {!withDate && <KindChip event={event} />}
           <CategoryChip event={event} />
           <span className="truncate">{[where, km].filter(Boolean).join(" · ")}</span>
         </div>

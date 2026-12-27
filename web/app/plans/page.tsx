@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { type PastPlan, PastToRate } from "./past-to-rate";
 
-export const metadata = { title: "Els meus plans · Event Selector" };
+export const metadata = { title: "Marcats · Event Selector" };
 
 // «Com ha anat?»: plans marcats dels darrers dies que ja han passat i encara no s'han valorat.
 const RATE_WINDOW_DAYS = 90;

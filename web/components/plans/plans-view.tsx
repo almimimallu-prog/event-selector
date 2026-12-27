@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { groupPlans, monthOf } from "@/lib/plans";
 import { score } from "@/lib/ranking";
 import type { AppEvent, Prefs, Zone } from "@/lib/types";
-import { AppNav, Brand } from "../app-nav";
+import { AppNav, Brand, SECTIONS } from "../app-nav";
 import { useMarks } from "../use-marks";
 import { DayCard, PlanButton } from "./day-card";
 import { EventHoverCard } from "./event-hover-card";
@@ -78,7 +78,7 @@ export function PlansView({ events: initialEvents, prefs, zones, today, initialD
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3"><Brand /><AppNav /></header>
       <main>
         <div className="flex items-center gap-2 pb-3">
-          <h1 className="mr-auto font-display text-2xl font-medium">Els meus plans</h1>
+          <h1 className="mr-auto font-display text-2xl font-medium">{SECTIONS.plans}</h1>
           <Link href="/plans/nou?des=plans"
                 className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium text-accent hover:bg-surface-2">
             <Plus size={16} /> Afegir
@@ -101,7 +101,7 @@ export function PlansView({ events: initialEvents, prefs, zones, today, initialD
             {shown.length === 0 && (
               <p className="rounded-2xl border border-line bg-surface px-5 py-10 text-center text-fg-3">
                 No tens cap pla previst. Marca «M&apos;interessa» o «Hi vaig» als esdeveniments
-                del <Link href="/" className="text-accent underline">Calendari</Link>.
+                de l&apos;<Link href="/" className="text-accent underline">Agenda</Link>.
               </p>
             )}
             <div className={cards}>
