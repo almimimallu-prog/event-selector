@@ -88,6 +88,25 @@ export async function editBlockedWord(word: string, action: BlockedAction, zone:
   return error;
 }
 
+/**
+ * Bloqueja una paraula en descartar un acte. `added` és false si ja estava bloquejada per a qui ho demana: així
+ * «Desfer» no treu mai una paraula que ja hi era.
+ */
+export async function blockWord(word: string, zone: BlockedZone): Promise<{ error: string | null; added: boolean }> {
+  const w = String(word).trim().toLowerCase();
+  const supabase = await createClient();
+  const userId = await currentUserId(supabase);
+  if (!userId) return { error: SESSION_EXPIRED, added: false };
+  // Una paraula comuna ja val per a tothom; una de particular encara es pot fer comuna.
+  const zones: BlockedZone[] = zone === "personal" ? ["personal", "common"] : ["common"];
+  const lists = await Promise.all(zones.map((z) => readBlocked(supabase, userId, z)));
+  const failed = lists.find((l) => l.error);
+  if (failed) return { error: failed.error, added: false };
+  if (lists.some((l) => l.words.includes(w))) return { error: null, added: false };
+  const error = await editBlockedWord(w, "add", zone);
+  return { error, added: !error };
+}
+
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export async function setAvailability(slots: AvailabilitySlot[], outsideWeight: number): Promise<string | null> {

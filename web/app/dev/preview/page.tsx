@@ -56,7 +56,7 @@ export default function DevPreview() {
       events.push({
         id: `${d}-${i}`, title, summary_ca: SUMMARIES[i], description: null,
         start_at: startAt.toISOString(), end_at: null, all_day: i === 2 && d === 6, kind: "session", schedule_text: null,
-        category, tags: [], price_min: null, price_text: price, is_free: price === null, registration_url: null,
+        category, tags: i % 2 ? ["música", "directe"] : [], price_min: null, price_text: price, is_free: price === null, registration_url: null,
         registration_deadline: null, url: null, image_url: null, series_key: null,
         first_seen_at: new Date().toISOString(), status: "published", city, lat: null, lon: null, venue_name: venue,
         venue_wheelchair: i % 2 ? "yes" : "unknown", user_state: d === 3 && i === 1 ? "going" : null,

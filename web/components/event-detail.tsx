@@ -5,13 +5,14 @@ import {
   TriangleAlert, X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { CATEGORIES, DISMISS_REASONS } from "@/lib/categories";
+import { CATEGORIES } from "@/lib/categories";
 import { WEEKDAYS, local, shortDate } from "@/lib/dates";
 import { signupLink } from "@/lib/duplicates";
 import { googleCalendarUrl, mapsUrl } from "@/lib/links";
 import { nearestZoneLabel, type Score } from "@/lib/ranking";
 import { createClient } from "@/lib/supabase/client";
 import type { AppEvent, DismissReason } from "@/lib/types";
+import { DismissPanel } from "./dismiss-panel";
 import { CategoryChip, explanation, hideBroken, priceLabel } from "./event-row";
 
 const btn = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium hover:bg-surface-2";
@@ -40,11 +41,13 @@ type Props = {
   onSelect: (id: string) => void;
   reasonsOpen: boolean;
   setReasonsOpen: (open: boolean) => void;
+  /** Quants dels actes carregats amagaria una paraula bloquejada. */
+  countHidden?: (word: string) => number;
   demo?: boolean;
 };
 
 export function EventDetail(props: Props) {
-  const { event, score, nearby, onToggle, onDismiss, onNote, onSelect, reasonsOpen, setReasonsOpen, demo } = props;
+  const { event, score, nearby, onToggle, onDismiss, onNote, onSelect, reasonsOpen, setReasonsOpen, countHidden, demo } = props;
   const [series, setSeries] = useState<{ key: string; items: { id: string; start_at: string; all_day: boolean }[] }>();
 
   useEffect(() => {
@@ -163,21 +166,7 @@ export function EventDetail(props: Props) {
           </button>
         </div>
 
-        {reasonsOpen && (
-          <div className="flex flex-wrap gap-1.5 rounded-lg border border-dashed border-line p-2.5">
-            <p className="w-full text-sm text-fg-2">Per què el descartes? (opcional, ajuda el rànquing)</p>
-            {DISMISS_REASONS.map((r, i) => (
-              <button key={r.key} type="button" onClick={() => onDismiss(event, r.key)}
-                      className="rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-medium text-fg-2 hover:bg-surface-2">
-                <span className="hidden md:inline">{i + 1} · </span>{r.label}
-              </button>
-            ))}
-            <button type="button" onClick={() => onDismiss(event, null)}
-                    className="rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-medium text-fg-2 hover:bg-surface-2">
-              Només amagar
-            </button>
-          </div>
-        )}
+        {reasonsOpen && <DismissPanel event={event} onDismiss={onDismiss} countHidden={countHidden} demo={demo} />}
 
         {(explanation(event) || event.description) && (
           <section>

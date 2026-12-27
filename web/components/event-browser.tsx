@@ -470,7 +470,8 @@ export function EventBrowser(props: Props) {
           <EventDetail event={selected} score={selected ? scores.get(selected.id)! : null} nearby={nearby}
                        onToggle={toggle} onDismiss={(e, r) => { dismiss(e, r); setReasonsOpen(false); }} onNote={setNote}
                        onSelect={(id) => select(id)}
-                       reasonsOpen={reasonsOpen} setReasonsOpen={setReasonsOpen} demo={demo} />
+                       reasonsOpen={reasonsOpen} setReasonsOpen={setReasonsOpen} demo={demo}
+                       countHidden={(word) => visible.filter((e) => !isMine(e) && isBlocked(e, [word])).length} />
         </aside>
       </main>
 
