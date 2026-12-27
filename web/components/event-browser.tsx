@@ -1,22 +1,23 @@
 "use client";
 
-import { CalendarPlus, CheckCircle2, ChevronDown, Clock, ChevronLeft, ChevronRight, Euro, MapPin, Plus, Search, Star } from "lucide-react";
+import { CalendarPlus, ChevronDown, Clock, ChevronRight, Euro, MapPin, Plus, Search, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CATEGORIES, DISMISS_REASONS } from "@/lib/categories";
-import { MONTHS_SHORT, WEEKDAYS_SHORT, addDays, dayLabel, local } from "@/lib/dates";
+import { addDays, dayLabel, local } from "@/lib/dates";
 import { EXTRA_KINDS, extrasOfDay } from "@/lib/day-extras";
 import { googleCalendarUrl } from "@/lib/links";
 import { zoneLabel } from "@/lib/zones";
 import { score as computeScore, isBlocked, type Score } from "@/lib/ranking";
 import type { AppEvent, Category, Kind, Prefs, Zone } from "@/lib/types";
 import { AppNav, Brand } from "./app-nav";
+import { DayStrip, type DaySummary } from "./day-strip";
 import { EventDetail } from "./event-detail";
 import { EventRow } from "./event-row";
 import { GeoEditor } from "./geo-editor";
 import { type Hours, HoursPanel, hoursLabel } from "./hours-filter";
-import { KindSwitch, agendaHref } from "./kind-switch";
+import { KindSelect, agendaHref } from "./kind-select";
 import { useMarks } from "./use-marks";
 
 // Filtres ràpids de la pantalla principal: es recorden en aquest navegador.
@@ -79,6 +80,7 @@ const FIRST_LIST = 20;
 
 // Punts de densitat: suggeriments amb aquesta puntuació o més (màxim 3 punts per dia).
 const DENSITY_SCORE = 70;
+const MAX_DOTS = 3;
 
 type CalendarProps = { mode: "calendar"; weekStart: string; initialDay: string };
 type ListProps = { mode: "list"; kind: Kind; title: string; emptyText: string; /** Dia on tornar. */ day?: string };
@@ -153,6 +155,20 @@ export function EventBrowser(props: Props) {
     return map;
   }, [visible]);
 
+  const summaries = useMemo(() => {
+    const weekStart = props.mode === "calendar" ? props.weekStart : null;
+    const days = weekStart ? Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)) : [];
+    return new Map<string, DaySummary>(days.map((key) => {
+      const list = byDay.get(key) ?? [];
+      return [key, {
+        total: list.length,
+        going: list.some((e) => e.user_state === "going"),
+        starred: list.some((e) => e.user_state === "interested"),
+        dots: Math.min(MAX_DOTS, list.filter((e) => !isMine(e) && scores.get(e.id)!.total >= DENSITY_SCORE).length),
+      }];
+    }));
+  }, [props, byDay, scores]);
+
   const ordered = useMemo(() => {
     const pool = props.mode === "calendar" ? (byDay.get(day) ?? []) : visible;
     const plans = pool.filter(isMine).sort((a, b) =>
@@ -218,7 +234,7 @@ export function EventBrowser(props: Props) {
   useEffect(() => {
     function onKey(ev: KeyboardEvent) {
       const target = ev.target as HTMLElement;
-      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) {
         if (ev.key === "Escape") target.blur();
         return;
       }
@@ -298,26 +314,28 @@ export function EventBrowser(props: Props) {
     // pb-20 deixa lloc a la barra inferior del mòbil.
     <div className="mx-auto flex h-dvh w-full max-w-[1280px] flex-col px-4 pb-20 md:pb-3">
       {/* Si s'obren els panells (municipis, hores), la capçalera pot créixer fins a mitja pantalla i llavors llisca ella. */}
-      <header className="flex max-h-[60dvh] shrink-0 flex-col gap-3 overflow-y-auto py-3 [scrollbar-width:none]">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <header className="flex max-h-[60dvh] shrink-0 flex-col gap-2 overflow-y-auto py-2 md:gap-3 md:py-3 [scrollbar-width:none]">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 md:gap-x-4">
           <Brand />
           <AppNav newDiscoveries={props.newDiscoveries} />
-          <div className="flex max-w-full min-w-0 items-center md:contents">
+          <KindSelect current={props.mode === "calendar" ? "session" : props.kind} day={props.mode === "calendar" ? day : props.day} />
+          {/* Al mòbil, municipis i cerca a la mateixa línia, a sota. */}
+          <div className="order-last flex min-w-0 basis-full items-center gap-2 md:contents">
             <button type="button" aria-expanded={geoOpen} onClick={() => setGeoOpen((o) => !o)}
                     title="Municipis i radi"
-                    className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-transparent bg-accent-soft px-3 py-1 text-[13px] font-medium text-accent">
+                    className="inline-flex max-w-[45%] min-w-0 items-center gap-1.5 rounded-full border border-transparent md:max-w-72 bg-accent-soft px-3 py-1 text-[13px] font-medium text-accent">
               <MapPin size={14} className="shrink-0" aria-hidden />
               <span className="truncate">{zones.filter((z) => z.active).map(zoneLabel).join(" · ") || "Tria un municipi"}</span>
               <ChevronDown size={14} className={`shrink-0 transition-transform ${geoOpen ? "rotate-180" : ""}`} aria-hidden />
             </button>
+            <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 md:ml-auto md:max-w-72 md:py-1.5">
+              <Search size={17} className="text-fg-3" />
+              <input ref={searchRef} value={query} onChange={(e) => { setQuery(e.target.value); if (showDetail) closeDetail(); }}
+                     placeholder="Cerca: jazz, excursió, taller…" aria-label="Cerca"
+                     className="w-full min-w-0 bg-transparent text-sm outline-none" />
+              <kbd className="hidden rounded border border-b-2 border-line px-1 text-[11px] text-fg-2 md:inline">/</kbd>
+            </label>
           </div>
-          <label className="flex min-w-0 flex-1 basis-full items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 md:ml-auto md:max-w-72 md:basis-auto">
-            <Search size={17} className="text-fg-3" />
-            <input ref={searchRef} value={query} onChange={(e) => { setQuery(e.target.value); if (showDetail) closeDetail(); }}
-                   placeholder="Cerca: jazz, excursió, taller…" aria-label="Cerca"
-                   className="w-full min-w-0 bg-transparent text-sm outline-none" />
-            <kbd className="hidden rounded border border-b-2 border-line px-1 text-[11px] text-fg-2 md:inline">/</kbd>
-          </label>
         </div>
 
         {geoOpen && (
@@ -359,49 +377,7 @@ export function EventBrowser(props: Props) {
 
         {hoursOpen && <HoursPanel value={filters.hours} onChange={(hours) => setFilters({ ...filters, hours })} />}
 
-        <KindSwitch current={props.mode === "calendar" ? "session" : props.kind} day={props.mode === "calendar" ? day : props.day} />
-
-        {props.mode === "calendar" && (
-          <div className="flex items-stretch gap-2">
-            <button type="button" aria-label="Setmana anterior" onClick={() => router.push(`/?week=${addDays(props.weekStart, -7)}`)}
-                    className="grid w-9 shrink-0 place-items-center rounded-lg border border-line bg-surface text-fg-2">
-              <ChevronLeft size={18} />
-            </button>
-            <div className="grid flex-1 grid-cols-7 gap-1 md:gap-1.5">
-              {Array.from({ length: 7 }, (_, i) => {
-                const key = addDays(props.weekStart, i);
-                const dayEvents = byDay.get(key) ?? [];
-                const going = dayEvents.filter((e) => e.user_state === "going").length;
-                const starred = dayEvents.filter((e) => e.user_state === "interested").length;
-                const dots = Math.min(3, dayEvents.filter((e) => !isMine(e) && scores.get(e.id)!.total >= DENSITY_SCORE).length);
-                const on = key === day;
-                const [, m, d] = key.split("-").map(Number);
-                return (
-                  <button key={key} type="button" onClick={() => goDay(key)} aria-pressed={on}
-                          aria-label={`${dayLabel(key)}, ${dayEvents.length} esdeveniments`}
-                          className={`flex flex-col items-center gap-0.5 rounded-lg border px-0.5 py-1.5 text-xs ${on ? "border-accent bg-accent text-surface" : "border-line bg-surface text-fg-2"}`}>
-                    <span>{WEEKDAYS_SHORT[i]}</span>
-                    <b className={`font-display text-lg leading-none font-medium md:text-[22px] ${on ? "" : "text-fg"}`}>{d}</b>
-                    <span className="flex h-4 items-center gap-0.5">
-                      {going > 0 && <CheckCircle2 size={14} className={on ? "" : "text-going"} />}
-                      {starred > 0 && <Star size={14} className={on ? "fill-current" : "fill-star text-star"} />}
-                    </span>
-                    <span className="flex h-1.5 gap-0.5">
-                      {Array.from({ length: dots }, (_, j) => <i key={j} className={`size-1.5 rounded-full ${on ? "bg-surface" : "bg-accent"}`} />)}
-                    </span>
-                    <small className={`hidden text-[11px] tabular-nums md:block ${on ? "" : "text-fg-3"}`}>
-                      {dayEvents.length} {i === 0 ? MONTHS_SHORT[m - 1] : ""}
-                    </small>
-                  </button>
-                );
-              })}
-            </div>
-            <button type="button" aria-label="Setmana següent" onClick={() => router.push(`/?week=${addDays(props.weekStart, 7)}`)}
-                    className="grid w-9 shrink-0 place-items-center rounded-lg border border-line bg-surface text-fg-2">
-              <ChevronRight size={18} />
-            </button>
-          </div>
-        )}
+        {props.mode === "calendar" && <DayStrip weekStart={props.weekStart} day={day} summaries={summaries} onPick={goDay} />}
       </header>
 
       {props.banner}
@@ -410,16 +386,16 @@ export function EventBrowser(props: Props) {
       <main className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3.5 md:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
         <section aria-label={listTitle}
                  className={`min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface ${detailOpen ? "hidden md:flex" : "flex"}`}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 pt-3.5 pb-2.5">
-            <h1 className="flex items-center gap-2 font-display text-xl font-medium">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-2 md:pt-3.5 md:pb-2.5">
+            <h1 className="flex items-center gap-2 font-display text-base font-medium md:text-xl">
               {listTitle}
               <Link href="/plans/nou" title="Afegir un pla a mà" aria-label="Afegir un pla a mà"
                     className="inline-flex items-center gap-0.5 rounded-full border border-line px-2 py-0.5 font-sans text-xs font-medium text-accent hover:bg-surface-2">
-                <Plus size={13} /> Afegir
+                <Plus size={13} /> <span className="hidden md:inline">Afegir</span>
               </Link>
             </h1>
             <span className="text-[13px] text-fg-3 tabular-nums">
-              {ordered.total} {props.mode === "calendar" ? "actes" : "resultats"} · per puntuació
+              {ordered.total} {props.mode === "calendar" ? "actes" : "resultats"}<span className="hidden md:inline"> · per puntuació</span>
               {hiddenHere > 0 && <> · {hiddenHere} amagats pels filtres</>}
             </span>
           </div>
@@ -506,7 +482,7 @@ export function EventBrowser(props: Props) {
       )}
 
       <footer className="hidden flex-wrap justify-center gap-3.5 pt-2.5 text-xs text-fg-3 md:flex">
-        {props.mode === "calendar" && <span>← → dia</span>}
+        {props.mode === "calendar" && <><span>← → dia</span><span>roda sobre els dies: setmana</span></>}
         <span>↑ ↓ llista</span><span>S m&apos;interessa</span><span>A hi vaig</span><span>X descartar</span>
         <span>G Google Calendar</span><span>/ cercar</span>
       </footer>

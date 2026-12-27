@@ -80,18 +80,18 @@ function UserBadge() {
   const name = email.split("@")[0];
   return (
     <Link href="/configuracio" title={`Sessió iniciada com a ${email}`} aria-label={`Usuari: ${email}. Obrir Configuració`}
-          className="order-last ml-auto inline-flex min-w-0 max-w-[45vw] items-center gap-1.5 rounded-full border border-line bg-surface py-0.5 pr-2.5 pl-0.5 text-sm text-fg-2 hover:bg-surface-2 md:order-none md:max-w-56">
+          className="order-last ml-auto inline-flex min-w-0 max-w-[45vw] items-center gap-1.5 rounded-full border border-line bg-surface p-0.5 md:pr-2.5 text-sm text-fg-2 hover:bg-surface-2 md:order-none md:max-w-56">
       <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-surface uppercase">
         {name.charAt(0)}
       </span>
-      <span className="truncate">{name}</span>
+      <span className="hidden truncate md:inline">{name}</span>
     </Link>
   );
 }
 
 export function Brand() {
   return (
-    <Link href="/" className="flex items-center gap-2 font-display text-xl font-bold tracking-tight">
+    <Link href="/" className="flex items-center gap-2 font-display text-base font-bold whitespace-nowrap md:text-lg tracking-tight">
       <span className="size-2.5 rounded-[3px] bg-accent" />
       Event Selector
     </Link>
