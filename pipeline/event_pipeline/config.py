@@ -28,5 +28,6 @@ def load_settings() -> Settings:
         supabase_service_role_key=os.environ["SUPABASE_SERVICE_ROLE_KEY"],
         gemini_api_key=os.environ["GEMINI_API_KEY"],
         groq_api_key=os.getenv("GROQ_API_KEY") or None,
-        tavily_api_key=os.getenv("TAVILY_API_KEY") or None,
+        # Enganxada a GitHub, la clau pot portar un salt de línia al final i la capçalera HTTP no l'admet.
+        tavily_api_key=(os.getenv("TAVILY_API_KEY") or "").strip() or None,
     )

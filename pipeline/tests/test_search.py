@@ -104,3 +104,19 @@ def test_a_share_of_the_visits_is_for_sites_from_searches():
     chosen = explore._choose(linked + searched, 30, random.Random(1))
     assert len({r["host"] for r in chosen}) == 30
     assert sum(r["host"].startswith("s") for r in chosen) >= 10
+
+
+def test_the_key_is_cleaned_of_pasted_line_breaks(monkeypatch):
+    from event_pipeline import config
+    monkeypatch.setattr(config, "load_dotenv", lambda: None)
+    for name in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "GEMINI_API_KEY"):
+        monkeypatch.setenv(name, "x")
+    monkeypatch.setenv("TAVILY_API_KEY", " clau\n")
+    assert config.load_settings().tavily_api_key == "clau"
+    monkeypatch.setenv("TAVILY_API_KEY", "\n")
+    assert config.load_settings().tavily_api_key is None
+
+
+def test_a_malformed_key_stops_the_searches_with_a_clear_message():
+    with httpx.Client() as client, pytest.raises(search.SearchStopped, match="caràcters"):
+        search.tavily(client, "clau\n", [])("teatre")

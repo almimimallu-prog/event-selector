@@ -69,9 +69,12 @@ def tavily(client: httpx.Client, api_key: str, exclude: list[str]) -> SearchFn:
     domains = list(dict.fromkeys([*_PRESS, *exclude]))[:MAX_EXCLUDED]
 
     def search(query: str) -> list[str]:
-        response = client.post(URL, timeout=30, headers={"Authorization": f"Bearer {api_key}"}, json={
-            "query": query, "search_depth": "basic", "max_results": MAX_RESULTS, "topic": "general", "country": "spain",
-            "language": "ca", "exclude_domains": domains})
+        try:
+            response = client.post(URL, timeout=30, headers={"Authorization": f"Bearer {api_key}"}, json={
+                "query": query, "search_depth": "basic", "max_results": MAX_RESULTS, "topic": "general", "country": "spain",
+                "language": "ca", "exclude_domains": domains})
+        except (httpx.LocalProtocolError, UnicodeEncodeError) as exc:
+            raise SearchStopped("la clau té caràcters que no hi haurien de ser") from exc
         if response.status_code in (401, 403, 429, 432, 433):
             raise SearchStopped(f"Tavily respon {response.status_code}")
         response.raise_for_status()
