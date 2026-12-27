@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, CheckCircle2, ChevronDown, Clock, ChevronLeft, ChevronRight, Euro, MapPin, Plus, Search, Star } from "lucide-react";
+import { CalendarPlus, CheckCircle2, ChevronDown, Clock, ChevronLeft, ChevronRight, Compass, Euro, MapPin, Plus, Search, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -78,7 +78,7 @@ const FIRST_LIST = 20;
 // Punts de densitat: suggeriments amb aquesta puntuació o més (màxim 3 punts per dia).
 const DENSITY_SCORE = 70;
 
-type CalendarProps = { mode: "calendar"; weekStart: string; initialDay: string };
+type CalendarProps = { mode: "calendar"; weekStart: string; initialDay: string; newDiscoveries?: number };
 type ListProps = { mode: "list"; title: string; emptyText: string; sort: "score" | "date" };
 type Props = (CalendarProps | ListProps) & {
   events: AppEvent[];
@@ -287,13 +287,26 @@ export function EventBrowser(props: Props) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Brand />
           <AppNav />
-          <button type="button" aria-expanded={geoOpen} onClick={() => setGeoOpen((o) => !o)}
-                  title="Municipis i radi"
-                  className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-transparent bg-accent-soft px-3 py-1 text-[13px] font-medium text-accent">
-            <MapPin size={14} className="shrink-0" aria-hidden />
-            <span className="truncate">{zones.filter((z) => z.active).map(zoneLabel).join(" · ") || "Tria un municipi"}</span>
-            <ChevronDown size={14} className={`shrink-0 transition-transform ${geoOpen ? "rotate-180" : ""}`} aria-hidden />
-          </button>
+          {/* Al mòbil, tots dos a la mateixa línia. */}
+          <div className="flex max-w-full min-w-0 items-center gap-2 md:contents">
+            <button type="button" aria-expanded={geoOpen} onClick={() => setGeoOpen((o) => !o)}
+                    title="Municipis i radi"
+                    className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-transparent bg-accent-soft px-3 py-1 text-[13px] font-medium text-accent">
+              <MapPin size={14} className="shrink-0" aria-hidden />
+              <span className="truncate">{zones.filter((z) => z.active).map(zoneLabel).join(" · ") || "Tria un municipi"}</span>
+              <ChevronDown size={14} className={`shrink-0 transition-transform ${geoOpen ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+            {props.mode === "calendar" && (
+              <Link href="/descobrir" className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-medium text-fg-2 md:hidden">
+                <Compass size={14} aria-hidden /> Descobrir
+                {!!props.newDiscoveries && (
+                  <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold text-surface" aria-label={`${props.newDiscoveries} troballes noves`}>
+                    {props.newDiscoveries}
+                  </span>
+                )}
+              </Link>
+            )}
+          </div>
           <label className="flex min-w-0 flex-1 basis-full items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 md:ml-auto md:max-w-72 md:basis-auto">
             <Search size={17} className="text-fg-3" />
             <input ref={searchRef} value={query} onChange={(e) => { setQuery(e.target.value); if (showDetail) closeDetail(); }}

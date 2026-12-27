@@ -22,7 +22,7 @@ from .gemini import QuotaExceeded
 from .http import get, make_client
 from .sources import SEED_SOURCES, content_hash, item_from_extracted, item_from_source_event
 from .store import Store
-from . import discover, idle, relevance, summarize
+from . import discover, explore, idle, relevance, summarize
 
 HORIZON_DAYS = 60
 BATCH = 200
@@ -258,6 +258,18 @@ def discover_sources(client, store: Store, now: datetime) -> None:
         print(f"· Descobriment de fonts: {type(exc).__name__}: {exc}")
 
 
+def explore_web(client, store: Store, settings, now: datetime, zones) -> None:
+    """Webs nous a partir dels enllaços de les fonts → «Descobrir». Un error aquí no fa fallar l'execució."""
+    token, ig_user_id = os.getenv("INSTAGRAM_TOKEN"), os.getenv("INSTAGRAM_USER_ID")
+    profile = (lambda h: instagram.fetch_profile(client, token, ig_user_id, h)) if token and ig_user_id else None
+    reader = explore.gemini_reader(client, settings.gemini_api_key, now, lambda usage: record_llm_usage(store, usage))
+    try:
+        totals = explore.run(store, client, reader, now, zones, profile)
+        print(f"✓ Descobrir: {totals['visited']} webs mirats · {totals['found']} amb actes · {totals['queued']} nous a la cua")
+    except Exception as exc:  # p. ex. migració 20261225000000_discoveries.sql encara no aplicada
+        print(f"· Descobrir: {type(exc).__name__}: {exc}")
+
+
 def runnable_here(sources: list[dict]) -> list[dict]:
     """A GitHub Actions es salten les fonts que només es poden llegir des del PC de casa (config.runner = "local",
     p. ex. l'Agenda de Barcelona, que bloqueja els servidors de GitHub). Les llegeix pipeline/run-local.ps1."""
@@ -318,6 +330,9 @@ def main() -> None:
                     print(f"✓ Explicacions noves: {done}")
             except QuotaExceeded:
                 print("· Explicacions: quota de Gemini esgotada, es continuarà a la propera execució")
+        # L'últim: la quota de Gemini és primer per a les fonts seguides i les explicacions.
+        if not args.source:
+            explore_web(client, store, settings, now, zones)
     # Si han fallat TOTES les fonts, alguna cosa general va malament (claus, Supabase, xarxa): error visible.
     if results and not any(results):
         sys.exit("Han fallat totes les fonts")

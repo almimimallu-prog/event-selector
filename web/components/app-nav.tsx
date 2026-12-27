@@ -13,8 +13,9 @@ const ITEMS = [
   { href: "/plans", label: "Els meus plans", short: "Plans", icon: CircleCheck },
   { href: "/configuracio", label: "Configuració", short: "Ajustos", icon: Settings },
 ];
-// Només a l'escriptori (al mòbil s'hi arriba des de Configuració, per no afegir una sisena icona).
-const DESKTOP_ONLY = [{ href: "/revisar", label: "Per revisar" }];
+// Només a l'escriptori, per no afegir una sisena icona al mòbil: a «Descobrir» s'hi arriba des del Calendari i a
+// «Per revisar», des de Configuració.
+const DESKTOP_ONLY = [{ href: "/descobrir", label: "Descobrir" }, { href: "/revisar", label: "Per revisar" }];
 
 /** Escriptori: pestanyes a la capçalera. Mòbil: barra inferior fixa. */
 export function AppNav() {
